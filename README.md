@@ -86,16 +86,12 @@ After that, registration, login, and hosted application storage will be live.
 
 Note: old demo emails are no longer used. Authentication now runs through your Supabase project.
 
-## Demo account
+## Trying it yourself
 
-If you want a quick portfolio walkthrough without creating a new user, sign in with:
-
-```text
-Email: demo@applytrack.app
-Password: ApplyTrack123!
-```
-
-This account was created in Supabase Auth after email confirmation was disabled for the project.
+The app runs entirely on **your own** free Supabase project and Adzuna API keys
+(see setup above). Once `.env.local` is configured, start the app and register an
+account in-app — authentication, live job search, and hosted storage all run
+through your own services, so there are no shared credentials to manage.
 
 ## Screenshots
 
