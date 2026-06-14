@@ -12,6 +12,11 @@ const PORT = Number(process.env.PORT || 8787)
 const ADZUNA_APP_ID = process.env.ADZUNA_APP_ID || process.env.VITE_ADZUNA_APP_ID || ''
 const ADZUNA_APP_KEY = process.env.ADZUNA_APP_KEY || process.env.VITE_ADZUNA_APP_KEY || ''
 
+// Optional: enables AI parsing of pasted resume / job-description text into
+// structured tracker fields. Absent key degrades gracefully (parse endpoint 503s).
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || ''
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-4-8'
+
 const app = express()
 app.use(cors())
 app.use(express.json())
@@ -144,10 +149,106 @@ async function fetchLiveJobs(query, location) {
   }
 }
 
+// Calls the Anthropic Messages API with a JSON-schema structured output so the
+// reply is a single, parseable application record. Raw fetch (no SDK) keeps the
+// server dependency-free and consistent with the Adzuna proxy above.
+async function parseApplicationText(text) {
+  if (!ANTHROPIC_API_KEY) {
+    const error = new Error('AI parsing is not configured on the server.')
+    error.statusCode = 503
+    throw error
+  }
+
+  const schema = {
+    type: 'object',
+    properties: {
+      company: { type: 'string', description: 'Hiring company name, or empty string if unknown.' },
+      role: { type: 'string', description: 'Job title / role, or empty string if unknown.' },
+      location: { type: 'string', description: 'Location (city, state, or Remote), or empty string.' },
+      link: { type: 'string', description: 'Application or listing URL if present, else empty string.' },
+      notes: { type: 'string', description: 'A one or two sentence summary of key requirements or details.' },
+    },
+    required: ['company', 'role', 'location', 'link', 'notes'],
+    additionalProperties: false,
+  }
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': ANTHROPIC_API_KEY,
+      'anthropic-version': '2023-06-01',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: ANTHROPIC_MODEL,
+      max_tokens: 1024,
+      system:
+        'You extract structured job-application fields from a pasted resume snippet or job description. ' +
+        'Return only the fields requested. If a field is not present in the text, return an empty string for it. ' +
+        'Do not invent companies, roles, or links.',
+      output_config: {
+        format: { type: 'json_schema', schema },
+      },
+      messages: [{ role: 'user', content: text }],
+    }),
+  })
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '')
+    const error = new Error(
+      response.status === 401
+        ? 'AI parsing rejected the configured API key.'
+        : 'AI parsing service is unavailable right now.',
+    )
+    error.statusCode = response.status === 401 ? 502 : 502
+    error.detail = detail
+    throw error
+  }
+
+  const data = await response.json()
+  // output_config.format guarantees the first text block is valid JSON for the schema.
+  const block = Array.isArray(data.content)
+    ? data.content.find((b) => b.type === 'text')
+    : null
+  if (!block?.text) {
+    const error = new Error('AI parsing returned an empty result.')
+    error.statusCode = 502
+    throw error
+  }
+
+  return JSON.parse(block.text)
+}
+
 // Health checks keep local development simple and give deploy targets
-// a low-cost endpoint to verify the API is online.
+// a low-cost endpoint to verify the API is online. `aiParsing` lets the client
+// hide the AI-parse affordance when no key is configured.
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true })
+  res.json({ ok: true, aiParsing: Boolean(ANTHROPIC_API_KEY) })
+})
+
+// AI-assisted intake: paste a resume snippet or job description and get back
+// structured tracker fields. Gated on ANTHROPIC_API_KEY; degrades to 503.
+app.post('/api/parse/application', async (req, res) => {
+  const text = String(req.body?.text || '').trim()
+
+  if (!text) {
+    res.status(400).json({ error: 'Some text to parse is required.' })
+    return
+  }
+  if (text.length > 12000) {
+    res.status(413).json({ error: 'That text is too long to parse. Trim it down and try again.' })
+    return
+  }
+
+  try {
+    const fields = await parseApplicationText(text)
+    res.json({ fields })
+  } catch (error) {
+    const status = error.statusCode || 500
+    res.status(status).json({
+      error: error instanceof Error ? error.message : 'Unable to parse that text right now.',
+    })
+  }
 })
 
 // The web app talks to Supabase directly for auth + tracker storage.

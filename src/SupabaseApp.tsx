@@ -118,6 +118,10 @@ export default function SupabaseApp() {
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false)
   const [isBooting, setIsBooting] = useState(true)
   const [isSchemaMissing, setIsSchemaMissing] = useState(false)
+  const [aiParsingAvailable, setAiParsingAvailable] = useState(false)
+  const [parseText, setParseText] = useState('')
+  const [isParsing, setIsParsing] = useState(false)
+  const [parseError, setParseError] = useState('')
 
   // Boot the current Supabase session once so the app can decide whether
   // to render the auth screen or the signed-in workspace.
@@ -136,6 +140,23 @@ export default function SupabaseApp() {
     })
 
     return () => subscription.unsubscribe()
+  }, [])
+
+  // Probe the API for optional AI parsing support so the UI only shows the
+  // affordance when the server has an Anthropic key configured.
+  useEffect(() => {
+    let active = true
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (active && payload) setAiParsingAvailable(Boolean(payload.aiParsing))
+      })
+      .catch(() => {
+        if (active) setAiParsingAvailable(false)
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
   useEffect(() => {
@@ -181,6 +202,42 @@ export default function SupabaseApp() {
     const interviews = applications.filter((application) => application.status === 'Interview').length
     const offers = applications.filter((application) => application.status === 'Offer').length
     return { total: applications.length, active, interviews, offers }
+  }, [applications])
+
+  // Funnel analytics: how applications progress from "applied" through to offers.
+  // "Saved" entries aren't yet applications, so the funnel base is everything
+  // that reached at least the Applied stage.
+  const funnel = useMemo(() => {
+    const reached = (target: Status) => {
+      const order: Status[] = ['Saved', 'Applied', 'Interview', 'Offer']
+      const targetRank = order.indexOf(target)
+      return applications.filter((application) => {
+        // Terminal statuses still count toward stages they must have passed:
+        // a Rejected/Withdrawn/Archived app was at least "Applied".
+        if (['Rejected', 'Withdrawn', 'Archived'].includes(application.status)) {
+          return targetRank <= order.indexOf('Applied')
+        }
+        return order.indexOf(application.status) >= targetRank
+      }).length
+    }
+
+    const applied = reached('Applied')
+    const interviewed = reached('Interview')
+    const offered = reached('Offer')
+    const pct = (numerator: number, denominator: number) =>
+      denominator > 0 ? Math.round((numerator / denominator) * 100) : 0
+
+    return {
+      applied,
+      interviewed,
+      offered,
+      // Response rate ≈ share of applications that moved past "applied".
+      responseRate: pct(interviewed, applied),
+      // Interview rate is the same signal framed against applications.
+      interviewRate: pct(interviewed, applied),
+      // Offer conversion: offers relative to interviews.
+      offerConversion: pct(offered, interviewed),
+    }
   }, [applications])
 
   function updateDraft<K extends keyof ApplicationInput>(key: K, value: ApplicationInput[K]) {
@@ -259,6 +316,48 @@ export default function SupabaseApp() {
     setSelectedId((data as Application).id)
     setTrackerNotice('Application added to your tracker.')
     resetDraft()
+  }
+
+  // Sends pasted text to the server's AI parser and pre-fills the draft form
+  // with whatever structured fields come back, without overwriting fields the
+  // user already typed.
+  async function parseIntoDraft() {
+    const text = parseText.trim()
+    if (!text || isParsing) return
+
+    setIsParsing(true)
+    setParseError('')
+
+    try {
+      const response = await fetch('/api/parse/application', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text }),
+      })
+      const payload = (await response.json()) as {
+        fields?: Partial<ApplicationInput>
+        error?: string
+      }
+
+      if (!response.ok) {
+        throw new Error(payload.error || 'Unable to parse that text right now.')
+      }
+
+      const fields = payload.fields ?? {}
+      setDraft((current) => ({
+        ...current,
+        company: current.company.trim() || (fields.company ?? '').trim(),
+        role: current.role.trim() || (fields.role ?? '').trim(),
+        location: current.location.trim() || (fields.location ?? '').trim(),
+        link: current.link.trim() || (fields.link ?? '').trim(),
+        notes: current.notes.trim() || (fields.notes ?? '').trim(),
+      }))
+      setTrackerNotice('Parsed details into the form. Review, then add to your tracker.')
+    } catch (error) {
+      setParseError(error instanceof Error ? error.message : 'Unable to parse that text right now.')
+    } finally {
+      setIsParsing(false)
+    }
   }
 
   function loadForEdit(application: Application) {
@@ -613,6 +712,43 @@ export default function SupabaseApp() {
         </div>
       </section>
 
+      <section className="panel">
+        <div className="panel-header">
+          <div>
+            <p className="panel-kicker">Funnel analytics</p>
+            <h2>How your applications are converting</h2>
+            <p className="section-copy">
+              Computed from your tracked applications — response, interview, and offer rates across the pipeline.
+            </p>
+          </div>
+        </div>
+
+        <div className="stats-grid">
+          <article className="stat-card">
+            <span>Applied</span>
+            <strong>{funnel.applied}</strong>
+          </article>
+          <article className="stat-card">
+            <span>Response rate</span>
+            <strong>{funnel.responseRate}%</strong>
+          </article>
+          <article className="stat-card">
+            <span>Interview rate</span>
+            <strong>{funnel.interviewRate}%</strong>
+          </article>
+          <article className="stat-card">
+            <span>Offer conversion</span>
+            <strong>{funnel.offerConversion}%</strong>
+          </article>
+        </div>
+
+        {!funnel.applied ? (
+          <p className="section-copy">
+            Mark applications as Applied, Interview, or Offer to see your conversion rates here.
+          </p>
+        ) : null}
+      </section>
+
       <section className="panel live-panel">
         <div className="panel-header live-header">
           <div>
@@ -697,6 +833,31 @@ export default function SupabaseApp() {
               </button>
             ) : null}
           </div>
+
+          {aiParsingAvailable ? (
+            <div className="form-grid">
+              <label className="full-width">
+                Parse with AI
+                <textarea
+                  value={parseText}
+                  onChange={(event) => setParseText(event.target.value)}
+                  placeholder="Paste a job description or resume snippet and let AI fill in the fields below."
+                  rows={3}
+                />
+              </label>
+              {parseError ? <p className="inline-message warning-message">{parseError}</p> : null}
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void parseIntoDraft()}
+                  disabled={isParsing || !parseText.trim()}
+                >
+                  {isParsing ? 'Parsing...' : 'Parse into form'}
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           <div className="form-grid">
             <label>

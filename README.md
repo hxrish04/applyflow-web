@@ -107,8 +107,36 @@ through your own services, so there are no shared credentials to manage.
 
 ![ApplyTrack tracker with filters and status workflow](./docs/screenshots/tracker.png)
 
+## AI-assisted parsing (optional)
+
+The server can parse a pasted resume snippet or job description into structured
+tracker fields using the Anthropic Claude API. This is **optional** and gated
+behind a key — the app runs normally without it.
+
+To enable it, add an Anthropic API key to `.env.local`:
+
+```bash
+ANTHROPIC_API_KEY=your_key
+# optional: override the default model (claude-opus-4-8)
+# ANTHROPIC_MODEL=claude-opus-4-8
+```
+
+When the key is present, a "Parse with AI" box appears in the add-application
+form: paste text, click **Parse into form**, and the company/role/location/
+link/notes fields are pre-filled (without overwriting anything you already
+typed). The request runs server-side through `/api/parse/application`, so the
+key never reaches the browser. With no key configured, the endpoint returns 503
+and the UI hides the affordance.
+
 ## Next improvements
 
-- Add resume or email parsing with Claude or OpenAI
-- Support screenshot-based application entry
-- Add analytics for interview rate, response rate, and offer conversion
+- Support screenshot-based application entry (image → structured fields)
+- Track per-stage timestamps for time-in-stage funnel analytics
+- Persist AI-parse history and let users re-run a parse on saved entries
+
+## Recently added
+
+- **AI-assisted intake** — paste a job description / resume snippet and Claude
+  extracts structured fields via the Express proxy (optional, key-gated).
+- **Funnel analytics** — response rate, interview rate, and offer conversion
+  computed from your tracked applications.
