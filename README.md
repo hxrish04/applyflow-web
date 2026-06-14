@@ -76,7 +76,7 @@ Note: old demo emails are no longer used. Authentication now runs through your S
 
 The app runs entirely on **your own** free Supabase project and Adzuna API keys
 (see setup above). Once `.env.local` is configured, start the app and register an
-account in-app — authentication, live job search, and hosted storage all run
+account in-app, authentication, live job search, and hosted storage all run
 through your own services, so there are no shared credentials to manage.
 
 ## Screenshots
@@ -97,7 +97,7 @@ through your own services, so there are no shared credentials to manage.
 
 The server can parse a pasted resume snippet or job description into structured
 tracker fields using the Anthropic Claude API. This is **optional** and gated
-behind a key — the app runs normally without it.
+behind a key, the app runs normally without it.
 
 To enable it, add an Anthropic API key to `.env.local`:
 
@@ -122,7 +122,7 @@ and the UI hides the affordance.
 
 ## Recently added
 
-- **AI-assisted intake** — paste a job description / resume snippet and Claude
+- **AI-assisted intake**, paste a job description / resume snippet and Claude
   extracts structured fields via the Express proxy (optional, key-gated).
-- **Funnel analytics** — response rate, interview rate, and offer conversion
+- **Funnel analytics**, response rate, interview rate, and offer conversion
   computed from your tracked applications.
