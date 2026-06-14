@@ -4,21 +4,7 @@ ApplyTrack Web is a focused job application tracker built with React, TypeScript
 
 ## System Diagram
 
-```mermaid
-flowchart TB
-  A["Job Seeker"]
-  B["Frontend App<br/>React + TypeScript + Vite"]
-  C["Core Flows<br/>Auth • Job Search • Application Tracker"]
-  D["Backend API<br/>Express service layer"]
-  E["Supabase<br/>Auth + Postgres storage"]
-  F["External Jobs API<br/>Adzuna"]
-  G["Recruiter-Friendly Outputs<br/>Status pipeline + searchable history"]
-
-  A --> B --> C --> D
-  D --> E
-  D --> F
-  E --> G
-```
+![ApplyTrack system architecture](docs/architecture.png)
 
 ## What it does
 
