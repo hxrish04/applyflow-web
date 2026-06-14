@@ -74,7 +74,7 @@ The live job search now runs through the local API server, which is a better pro
 ## Supabase setup
 
 1. Open the Supabase SQL Editor.
-2. Run the file at `supabase/applyflow_schema.sql`.
+2. Run the file at `supabase/applytrack_schema.sql`.
 3. Make sure your `.env.local` contains:
 
 ```bash

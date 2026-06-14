@@ -171,5 +171,5 @@ app.get('/api/jobs/search', async (req, res) => {
 })
 
 app.listen(PORT, () => {
-  console.log(`ApplyFlow API listening on http://localhost:${PORT}`)
+  console.log(`ApplyTrack API listening on http://localhost:${PORT}`)
 })

@@ -577,7 +577,7 @@ export default function SupabaseApp() {
         <section className="panel">
           <div className="setup-card">
             <h3>One Supabase step left</h3>
-            <p>Open the Supabase SQL Editor and run the file at <code>supabase/applyflow_schema.sql</code>.</p>
+            <p>Open the Supabase SQL Editor and run the file at <code>supabase/applytrack_schema.sql</code>.</p>
             <p>After that, refresh the app and your hosted tracker will be fully live.</p>
           </div>
         </section>
