@@ -4,7 +4,7 @@ ApplyTrack Web is a focused job application tracker built with React, TypeScript
 
 ## System Diagram
 
-![ApplyTrack system architecture](docs/architecture.png)
+![ApplyTrack system architecture](docs/architecture.webp)
 
 ## What it does
 
@@ -83,15 +83,15 @@ through your own services, so there are no shared credentials to manage.
 
 ### Login
 
-![ApplyTrack login screen](./docs/screenshots/login.png)
+![ApplyTrack login screen](./docs/screenshots/login.webp)
 
 ### Live job dashboard
 
-![ApplyTrack dashboard with live job search](./docs/screenshots/dashboard.png)
+![ApplyTrack dashboard with live job search](./docs/screenshots/dashboard.webp)
 
 ### Tracker workflow
 
-![ApplyTrack tracker with filters and status workflow](./docs/screenshots/tracker.png)
+![ApplyTrack tracker with filters and status workflow](./docs/screenshots/tracker.webp)
 
 ## AI-assisted parsing (optional)
 
